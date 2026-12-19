@@ -1,0 +1,2425 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>My Love — 3D Cosmic Universe</title>
+    <style>
+        /* Reset & Base */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #02000a;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: #ffffff;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Explicit reset for all interactive controls */
+        button, a, input, label {
+            font-family: inherit;
+            appearance: none;
+            -webkit-appearance: none;
+            text-decoration: none;
+            outline: none;
+        }
+
+        /* Hide native file input completely */
+        #local-mp3-input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* 3D WebGL Canvas */
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        /* 2D Stardust Cursor Trail */
+        #stardust-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            transform: translateZ(0);
+            will-change: transform;
+        }
+
+        /* Atmospheric Micro-Aurora Ribbon */
+        .aurora-ribbon {
+            position: fixed;
+            top: -12%;
+            left: -20%;
+            width: 140%;
+            height: 38%;
+            z-index: 3;
+            pointer-events: none;
+            opacity: 0.24;
+            filter: blur(60px);
+            background: radial-gradient(ellipse at 30% 50%, rgba(168, 85, 247, 0.72), transparent 60%),
+                        radial-gradient(ellipse at 70% 40%, rgba(244, 114, 182, 0.65), transparent 60%),
+                        radial-gradient(ellipse at 50% 60%, rgba(56, 189, 248, 0.52), transparent 65%);
+            animation: auroraDrift 14s ease-in-out infinite alternate;
+            transition: background 1.2s ease, opacity 0.6s ease;
+            transform: translateZ(0);
+            will-change: transform, opacity;
+        }
+
+        /* Main UI Overlay (strictly non-blocking so 3D heart stays open) */
+        .ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)) 14px;
+            transition: opacity 0.45s ease;
+            transform: translateZ(0);
+            will-change: opacity;
+        }
+
+        body.clean-screen .ui-layer {
+            opacity: 0;
+            pointer-events: none !important;
+        }
+
+        .clean-restore-btn {
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top));
+            right: 14px;
+            z-index: 30;
+            display: none;
+            pointer-events: auto;
+        }
+
+        body.clean-screen .clean-restore-btn {
+            display: inline-flex;
+        }
+
+        /* Sleek Glass Pill Button */
+        .glass-pill {
+            pointer-events: auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: rgba(14, 9, 30, 0.64);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #f8f2ff;
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.25px;
+            cursor: pointer;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+            transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .glass-pill:hover {
+            border-color: rgba(244, 114, 182, 0.55);
+            background: rgba(26, 15, 50, 0.78);
+        }
+
+        .glass-pill:active {
+            transform: scale(0.95);
+        }
+
+        .glass-pill.active {
+            border-color: rgba(244, 114, 182, 0.7);
+            background: rgba(244, 114, 182, 0.2);
+            box-shadow: 0 0 18px rgba(244, 114, 182, 0.35);
+        }
+
+        .heart-dot {
+            color: #ff4da6;
+            text-shadow: 0 0 10px rgba(255, 77, 166, 0.9);
+            display: inline-block;
+            animation: heartBeatDot 0.85s ease-in-out infinite;
+        }
+
+        @keyframes heartBeatDot {
+            0%, 100% { transform: scale(1); }
+            18% { transform: scale(1.3); }
+            34% { transform: scale(1.05); }
+            48% { transform: scale(1.2); }
+        }
+
+        /* Top Stack: Bar + Countdown */
+        .top-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 520px;
+            gap: 10px;
+        }
+
+        /* Compact Frosted-Glass Countdown Card */
+        .countdown-card {
+            pointer-events: auto;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding: 8px 18px;
+            border-radius: 18px;
+            background: rgba(12, 8, 28, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), 0 0 22px rgba(244, 114, 182, 0.16);
+            transition: border-color 0.5s ease, box-shadow 0.5s ease;
+        }
+
+        .countdown-label {
+            font-size: 9.5px;
+            font-weight: 600;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: rgba(255, 224, 240, 0.8);
+        }
+
+        .countdown-grid {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            font-variant-numeric: tabular-nums;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .cd-unit {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 2px;
+        }
+
+        .cd-num {
+            font-size: 17px;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 0 12px rgba(244, 114, 182, 0.6);
+            min-width: 2ch;
+            text-align: center;
+        }
+
+        .cd-suffix {
+            font-size: 9.5px;
+            color: rgba(235, 210, 235, 0.68);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            text-transform: uppercase;
+        }
+
+        .cd-sep {
+            color: rgba(244, 114, 182, 0.55);
+            font-size: 13px;
+            font-weight: 600;
+            margin: 0 1px;
+        }
+
+        .countdown-done {
+            display: none;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #fde68a;
+            text-shadow: 0 0 16px rgba(251, 191, 36, 0.78);
+        }
+
+        .countdown-card.finished .countdown-grid,
+        .countdown-card.finished .countdown-label {
+            display: none;
+        }
+
+        .countdown-card.finished .countdown-done {
+            display: inline-block;
+        }
+
+        /* Bottom Unified Dock */
+        .bottom-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            max-width: 440px;
+            margin: 0 auto;
+        }
+
+        /* Collapsible Spotify Embed Drawer (above dock) */
+        .spotify-drawer {
+            pointer-events: auto;
+            width: 100%;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+            border-radius: 16px;
+            background: rgba(12, 8, 28, 0.78);
+            border: 1px solid transparent;
+            transition: max-height 0.35s ease, opacity 0.3s ease, border-color 0.3s ease;
+        }
+
+        .spotify-drawer.open {
+            max-height: 92px;
+            opacity: 1;
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+
+        .spotify-drawer iframe {
+            width: 100%;
+            height: 80px;
+            border: 0;
+            border-radius: 14px;
+            display: block;
+        }
+
+        .dock {
+            pointer-events: auto;
+            width: 100%;
+            padding: 12px;
+            border-radius: 22px;
+            background: rgba(12, 8, 28, 0.62);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Row 1: Music Player */
+        .music-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .music-meta {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .music-title {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #ffffff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.25;
+        }
+
+        .music-artist {
+            font-size: 10.5px;
+            color: rgba(225, 210, 245, 0.68);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .music-btns {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .mini-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 6px 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #f3e8ff;
+            font-size: 10.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .mini-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(244, 114, 182, 0.55);
+        }
+
+        .mini-btn:active {
+            transform: scale(0.94);
+        }
+
+        .mini-btn.active {
+            background: rgba(244, 114, 182, 0.28);
+            border-color: rgba(244, 114, 182, 0.72);
+            color: #ffffff;
+        }
+
+        .mini-btn.spotify-btn {
+            background: rgba(29, 185, 84, 0.18);
+            border-color: rgba(29, 185, 84, 0.42);
+            color: #bbf7d0;
+        }
+
+        /* Row 2: Primary Glowing CTA */
+        .cta-secret {
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 190, 225, 0.38);
+            background: linear-gradient(135deg, rgba(244, 63, 148, 0.72), rgba(139, 92, 246, 0.68));
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            cursor: pointer;
+            box-shadow: 0 6px 22px rgba(236, 72, 153, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+
+        .cta-secret:hover {
+            filter: brightness(1.1);
+            box-shadow: 0 8px 28px rgba(236, 72, 153, 0.5);
+        }
+
+        .cta-secret:active {
+            transform: scale(0.98);
+        }
+
+        /* Row 3: Single-Row Action Bar + Theme Dots */
+        .action-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .action-scroll {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .action-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .act-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: rgba(245, 235, 255, 0.9);
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+        }
+
+        .act-pill:hover {
+            background: rgba(255, 255, 255, 0.13);
+            border-color: rgba(255, 255, 255, 0.28);
+        }
+
+        .act-pill.active {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: rgba(56, 189, 248, 0.65);
+            color: #ffffff;
+        }
+
+        /* Compact Theme Dots */
+        .theme-dots {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            padding-left: 4px;
+            border-left: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .theme-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .theme-dot[data-theme="neon"] {
+            background: linear-gradient(135deg, #ff4da6, #38bdf8);
+        }
+
+        .theme-dot[data-theme="sunset"] {
+            background: linear-gradient(135deg, #fde047, #e11d48);
+        }
+
+        .theme-dot[data-theme="aurora"] {
+            background: linear-gradient(135deg, #5eead4, #a855f7);
+        }
+
+        .theme-dot.active {
+            border-color: #ffffff;
+            transform: scale(1.14);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+        }
+
+        /* Modals — strictly hidden by default */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+            overflow: hidden;
+            background: rgba(2, 0, 12, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-card {
+            width: min(94vw, 540px);
+            max-height: min(86dvh, 760px);
+            overflow: hidden;
+            padding: 0;
+            border-radius: 26px;
+            background: rgba(16, 10, 34, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(244, 114, 182, 0.18);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            animation: modalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .modal-header {
+            flex-shrink: 0;
+            padding: 20px 22px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(18, 11, 38, 0.96);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .modal-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            padding: 18px 22px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(244, 114, 182, 0.45) transparent;
+        }
+
+        .modal-body::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .modal-body::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .modal-body::-webkit-scrollbar-thumb {
+            background: rgba(244, 114, 182, 0.45);
+            border-radius: 999px;
+        }
+
+        .modal-footer {
+            flex-shrink: 0;
+            padding: 12px 18px 18px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(14, 8, 30, 0.98);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            z-index: 2;
+        }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.92) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-tag {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #f9a8d4;
+        }
+
+        .modal-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: -0.3px;
+        }
+
+        .modal-text {
+            font-size: 13.5px;
+            line-height: 1.62;
+            color: rgba(235, 224, 250, 0.86);
+            overflow-wrap: anywhere;
+        }
+
+        .phrase-box {
+            flex-shrink: 0;
+            padding: 14px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(244, 114, 182, 0.28);
+        }
+
+        .phrase-main {
+            font-size: 20px;
+            font-weight: 700;
+            color: #fde68a;
+            text-shadow: 0 0 14px rgba(251, 191, 36, 0.4);
+        }
+
+        .phrase-lang {
+            font-size: 11px;
+            color: rgba(249, 168, 212, 0.8);
+            margin-top: 3px;
+        }
+
+        .letter-box {
+            display: none;
+            flex-shrink: 0;
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 13px;
+            line-height: 1.68;
+            color: #fef3c7;
+            text-align: left;
+            min-height: 64px;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+        }
+
+        .letter-box.visible {
+            display: block;
+        }
+
+        .letter-box.typing::after {
+            content: '|';
+            display: inline-block;
+            margin-left: 2px;
+            color: #f9a8d4;
+            animation: cursorBlink 0.75s step-end infinite;
+        }
+
+        @keyframes cursorBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .lantern-input {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        .lantern-input::placeholder {
+            color: rgba(235, 220, 250, 0.48);
+        }
+
+        .lantern-input:focus {
+            border-color: rgba(253, 224, 71, 0.72);
+            box-shadow: 0 0 16px rgba(253, 224, 71, 0.22);
+        }
+
+        .card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .modal-footer .card-actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        /* Toasts & Supernova Banner */
+        .wish-toast {
+            position: fixed;
+            top: 128px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-10px);
+            z-index: 35;
+            pointer-events: none;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(18, 10, 36, 0.85);
+            border: 1px solid rgba(244, 114, 182, 0.45);
+            color: #fef3c7;
+            font-size: 12px;
+            font-weight: 500;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            opacity: 0;
+            transition: opacity 0.28s ease, transform 0.28s ease;
+            white-space: nowrap;
+        }
+
+        .wish-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .supernova-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            z-index: 35;
+            pointer-events: none;
+            padding: 12px 24px;
+            border-radius: 999px;
+            background: rgba(16, 8, 34, 0.78);
+            border: 1px solid rgba(253, 224, 71, 0.55);
+            color: #fef3c7;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            text-shadow: 0 0 20px rgba(251, 191, 36, 0.75);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            opacity: 0;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+            white-space: nowrap;
+        }
+
+        .supernova-banner.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* 10-Click Heart Easter Egg Counter Pill & Return Button */
+        .heart-counter-pill {
+            position: fixed;
+            top: 122px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px) scale(0.92);
+            z-index: 36;
+            pointer-events: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(18, 10, 36, 0.84);
+            border: 1px solid rgba(255, 114, 182, 0.55);
+            color: #ffe4f1;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 6px 22px rgba(244, 63, 148, 0.35);
+            opacity: 0;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            white-space: nowrap;
+        }
+
+        .heart-counter-pill.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0) scale(1);
+        }
+
+        .morph-return-btn {
+            position: fixed;
+            bottom: max(28px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            z-index: 38;
+            pointer-events: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 22px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 190, 225, 0.5);
+            background: linear-gradient(135deg, rgba(244, 63, 148, 0.78), rgba(139, 92, 246, 0.72));
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            cursor: pointer;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 10px 30px rgba(236, 72, 153, 0.45);
+            opacity: 0;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            white-space: nowrap;
+        }
+
+        .morph-return-btn.show {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Theme accent tweaks */
+        body[data-theme="sunset"] .countdown-card {
+            border-color: rgba(251, 191, 36, 0.32);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), 0 0 22px rgba(249, 115, 22, 0.2);
+        }
+        body[data-theme="sunset"] .cd-num {
+            text-shadow: 0 0 12px rgba(251, 191, 36, 0.65);
+        }
+        body[data-theme="aurora"] .countdown-card {
+            border-color: rgba(94, 234, 212, 0.32);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), 0 0 22px rgba(56, 189, 248, 0.2);
+        }
+        body[data-theme="aurora"] .cd-num {
+            text-shadow: 0 0 12px rgba(94, 234, 212, 0.65);
+        }
+    </style>
+</head>
+<body data-theme="neon">
+    <!-- 3D WebGL Scene Container -->
+    <div id="canvas-container"></div>
+
+    <!-- 2D Stardust Cursor Trail -->
+    <canvas id="stardust-canvas"></canvas>
+
+    <!-- Atmospheric Micro-Aurora Ribbon -->
+    <div class="aurora-ribbon" id="aurora-ribbon"></div>
+
+    <!-- Floating 2D Labels for Sky-Lantern Wishes -->
+    <div class="lantern-labels-layer" id="lantern-labels-layer"></div>
+
+    <!-- Supernova Banner & Toast -->
+    <div class="supernova-banner" id="supernova-banner">Ты — моя Вселенная ✦</div>
+    <div class="wish-toast" id="wish-toast"></div>
+    <div class="heart-counter-pill" id="heart-counter-pill">♥ 0/10</div>
+    <button class="morph-return-btn" id="morph-return-btn" type="button">✦ Вернуться в космос</button>
+
+    <!-- Restore UI Button when Clean Screen is Active -->
+    <button class="glass-pill clean-restore-btn" id="clean-restore-btn" type="button">
+        <span>👁</span>
+        <span>UI</span>
+    </button>
+
+    <!-- Main UI Overlay -->
+    <div class="ui-layer" id="ui-layer">
+        <!-- Top Bar + Countdown Card -->
+        <div class="top-stack">
+            <div class="top-bar">
+                <button class="glass-pill" id="pulse-sync-btn" type="button" title="Поймать пульс сердца">
+                    <span class="heart-dot">♥</span>
+                    <span>72 BPM • Пульс</span>
+                </button>
+
+                <button class="glass-pill" id="clean-screen-btn" type="button" title="Скрыть интерфейс (H)">
+                    <span>👁</span>
+                    <span>UI</span>
+                </button>
+            </div>
+
+            <div class="countdown-card" id="countdown-card" aria-live="polite">
+                <div class="countdown-label">До 23 декабря ✦</div>
+                <div class="countdown-grid">
+                    <span class="cd-unit"><span class="cd-num" id="cd-days">00</span><span class="cd-suffix">дн</span></span>
+                    <span class="cd-sep">:</span>
+                    <span class="cd-unit"><span class="cd-num" id="cd-hours">00</span><span class="cd-suffix">ч</span></span>
+                    <span class="cd-sep">:</span>
+                    <span class="cd-unit"><span class="cd-num" id="cd-mins">00</span><span class="cd-suffix">мин</span></span>
+                    <span class="cd-sep">:</span>
+                    <span class="cd-unit"><span class="cd-num" id="cd-secs">00</span><span class="cd-suffix">сек</span></span>
+                </div>
+                <div class="countdown-done">23 декабря наступило! ✦</div>
+            </div>
+        </div>
+
+        <!-- Bottom Unified Glassmorphic Dock -->
+        <div class="bottom-wrap">
+            <div class="spotify-drawer" id="spotify-drawer"></div>
+
+            <div class="dock">
+                <!-- Row 1: Music Player -->
+                <div class="music-row">
+                    <div class="music-meta">
+                        <div class="music-title">My Love (feat. T.I.)</div>
+                        <div class="music-artist">Justin Timberlake, T.I.</div>
+                    </div>
+                    <div class="music-btns">
+                        <a class="mini-btn spotify-btn" href="https://open.spotify.com/track/4NeOWqHmlrGRuBvsLJC9rL" target="_blank" rel="noopener noreferrer">Spotify ↗</a>
+                        <button class="mini-btn" id="embed-toggle-btn" type="button">Embed</button>
+                        <label class="mini-btn" for="local-mp3-input" title="Выбрать локальный MP3">MP3</label>
+                        <input type="file" id="local-mp3-input" accept="audio/*">
+                        <button class="mini-btn" id="ambient-toggle-btn" type="button">Ambient</button>
+                    </div>
+                </div>
+                <audio id="local-audio-player" loop></audio>
+
+                <!-- Row 2: Primary CTA -->
+                <button class="cta-secret" id="secret-btn" type="button">
+                    <span>✦</span>
+                    <span>Открыть скрытое послание</span>
+                </button>
+
+                <!-- Row 3: Compact Actions + 3 Theme Dots -->
+                <div class="action-row">
+                    <div class="action-scroll">
+                        <button class="act-pill" id="open-lantern-btn" type="button">🏮 Звезда</button>
+                        <button class="act-pill" id="wish-btn" type="button">🌠 Желание</button>
+                        <button class="act-pill" id="shower-btn" type="button">☄️ Звездопад</button>
+                        <button class="act-pill" id="tour-btn" type="button">🛸 <span id="tour-label">Полёт</span></button>
+                    </div>
+                    <div class="theme-dots" role="group" aria-label="Тема">
+                        <button class="theme-dot active" data-theme="neon" type="button" title="Неон"></button>
+                        <button class="theme-dot" data-theme="sunset" type="button" title="Закат"></button>
+                        <button class="theme-dot" data-theme="aurora" type="button" title="Сияние"></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 1: Sky-Lantern Custom Wish Modal (HIDDEN BY DEFAULT) -->
+    <div class="modal-overlay" id="lantern-overlay" role="dialog" aria-modal="true" aria-labelledby="lantern-modal-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-tag">Твоя звезда • ✦</div>
+                <h3 class="modal-title" id="lantern-modal-title">Запустить свою звезду</h3>
+            </div>
+            <div class="modal-body">
+                <p class="modal-text">
+                    Напиши короткое желание или имя — оно поднимется прямо из сердца в нашу галактику.
+                </p>
+                <input
+                    type="text"
+                    id="lantern-wish-input"
+                    class="lantern-input"
+                    maxlength="36"
+                    placeholder="Например: Навсегда вместе ✦"
+                    autocomplete="off">
+            </div>
+            <div class="modal-footer">
+                <div class="card-actions">
+                    <button class="glass-pill active" id="lantern-send-btn" type="button">Отправить ✦</button>
+                    <button class="glass-pill" id="lantern-cancel-btn" type="button">Отмена</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Hidden Romantic Message Card (HIDDEN BY DEFAULT) -->
+    <div class="modal-overlay" id="secret-overlay" role="dialog" aria-modal="true" aria-labelledby="secret-modal-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-tag">Скрытое послание • ♥</div>
+                <h3 class="modal-title" id="secret-modal-title">Ты — моё сердце</h3>
+            </div>
+            <div class="modal-body" id="secret-modal-body">
+                <p class="modal-text">
+                    Среди миллиардов звёзд, галактик и бесконечных орбит я всё равно всегда найду и выберу именно тебя. Рядом с тобой даже самый обычный день превращается в тихое волшебство, а твоя улыбка ощущается как самый тёплый и родной дом, куда хочется возвращаться снова и снова. Каждая звезда в этом космосе и каждый удар этого сердца — только для тебя, потому что ты делаешь мой мир живым, светлым и по-настоящему счастливым. Мне бесконечно важно каждое наше мгновение вместе: твой смех, твой взгляд, наши разговоры и даже уютное молчание рядом.
+                </p>
+
+                <div class="phrase-box">
+                    <div class="phrase-main" id="phrase-main">Я тебя люблю</div>
+                    <div class="phrase-lang" id="phrase-lang">Русский</div>
+                </div>
+
+                <div class="letter-box" id="letter-box"></div>
+            </div>
+            <div class="modal-footer">
+                <div class="card-actions">
+                    <button class="glass-pill active" id="cycle-phrase-btn" type="button">Язык ↻</button>
+                    <button class="glass-pill" id="sparks-btn" type="button">Искры ✨</button>
+                    <button class="glass-pill" id="open-letter-btn" type="button">Письмо 💌</button>
+                    <button class="glass-pill" id="close-secret-btn" type="button">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Memory Star Quote Card (HIDDEN BY DEFAULT) -->
+    <div class="modal-overlay" id="memory-overlay" role="dialog" aria-modal="true" aria-labelledby="memory-title">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-tag">Звезда памяти • ✦</div>
+                <h3 class="modal-title" id="memory-title">Первая искра</h3>
+            </div>
+            <div class="modal-body">
+                <p class="modal-text" id="memory-quote"></p>
+            </div>
+            <div class="modal-footer">
+                <div class="card-actions">
+                    <button class="glass-pill" id="close-memory-btn" type="button">К звёздам</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Hidden Romantic Message Card (HIDDEN BY DEFAULT) -->
+    <div class="modal-overlay" id="secret-overlay" role="dialog" aria-modal="true" aria-labelledby="secret-modal-title">
+        <div class="modal-card">
+            <div class="modal-tag">Скрытое послание • ♥</div>
+            <h3 class="modal-title" id="secret-modal-title">Ты — моё сердце</h3>
+            <p class="modal-text">
+                Среди миллиардов звёзд, галактик и бесконечных орбит я всё равно всегда найду и выберу именно тебя. Рядом с тобой даже самый обычный день превращается в тихое волшебство, а твоя улыбка ощущается как самый тёплый и родной дом, куда хочется возвращаться снова и снова. Каждая звезда в этом космосе и каждый удар этого сердца — только для тебя, потому что ты делаешь мой мир живым, светлым и по-настоящему счастливым. Мне бесконечно важно каждое наше мгновение вместе: твой смех, твой взгляд, наши разговоры и даже уютное молчание рядом.
+            </p>
+
+            <div class="phrase-box">
+                <div class="phrase-main" id="phrase-main">Я тебя люблю</div>
+                <div class="phrase-lang" id="phrase-lang">Русский</div>
+            </div>
+
+            <div class="letter-box" id="letter-box"></div>
+
+            <div class="card-actions">
+                <button class="glass-pill active" id="cycle-phrase-btn" type="button">Язык ↻</button>
+                <button class="glass-pill" id="sparks-btn" type="button">Искры ✨</button>
+                <button class="glass-pill" id="open-letter-btn" type="button">Письмо 💌</button>
+                <button class="glass-pill" id="close-secret-btn" type="button">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Memory Star Quote Card (HIDDEN BY DEFAULT) -->
+    <div class="modal-overlay" id="memory-overlay" role="dialog" aria-modal="true" aria-labelledby="memory-title">
+        <div class="modal-card">
+            <div class="modal-tag">Звезда памяти • ✦</div>
+            <h3 class="modal-title" id="memory-title">Первая искра</h3>
+            <p class="modal-text" id="memory-quote"></p>
+            <div class="card-actions">
+                <button class="glass-pill" id="close-memory-btn" type="button">К звёздам</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            /* --------------------------------------------------
+             * 1. Web Audio API Ambient Pad & Heartbeat Chime
+             * -------------------------------------------------- */
+            const SpaceAudio = (function () {
+                let ctx = null;
+                let masterGain = null;
+                let oscs = [];
+                let isPlaying = false;
+
+                function ensureContext() {
+                    if (!ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtx) return false;
+                        ctx = new AudioCtx();
+                        masterGain = ctx.createGain();
+                        masterGain.gain.value = 0.7;
+                        masterGain.connect(ctx.destination);
+                    }
+                    if (ctx.state === 'suspended') {
+                        ctx.resume().catch(() => {});
+                    }
+                    return true;
+                }
+
+                return {
+                    toggle() {
+                        if (!ensureContext()) return false;
+                        if (isPlaying) {
+                            oscs.forEach((o) => {
+                                try { o.stop(); o.disconnect(); } catch (e) {}
+                            });
+                            oscs = [];
+                            isPlaying = false;
+                            return false;
+                        }
+                        const freqs = [110, 164.81, 220, 261.63];
+                        const padGain = ctx.createGain();
+                        padGain.gain.value = 0.03;
+                        const filter = ctx.createBiquadFilter();
+                        filter.type = 'lowpass';
+                        filter.frequency.value = 520;
+                        padGain.connect(filter);
+                        filter.connect(masterGain);
+
+                        freqs.forEach((f, idx) => {
+                            const osc = ctx.createOscillator();
+                            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+                            osc.frequency.value = f;
+                            osc.connect(padGain);
+                            osc.start();
+                            oscs.push(osc);
+                        });
+                        isPlaying = true;
+                        return true;
+                    },
+                    playChime() {
+                        try {
+                            if (!ensureContext()) return;
+                            const now = ctx.currentTime;
+                            const notes = [523.25, 659.25, 783.99];
+                            notes.forEach((f, idx) => {
+                                const osc = ctx.createOscillator();
+                                const gain = ctx.createGain();
+                                osc.type = 'sine';
+                                osc.frequency.setValueAtTime(f, now + idx * 0.06);
+                                gain.gain.setValueAtTime(0.0001, now + idx * 0.06);
+                                gain.gain.linearRampToValueAtTime(0.05, now + idx * 0.06 + 0.08);
+                                gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 1.8);
+                                osc.connect(gain);
+                                gain.connect(masterGain);
+                                osc.start(now + idx * 0.06);
+                                osc.stop(now + idx * 0.06 + 1.85);
+                            });
+                        } catch (e) {}
+                    },
+                    playTapNote(step) {
+                        try {
+                            if (!ensureContext()) return;
+                            const now = ctx.currentTime;
+                            const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 1046.5];
+                            const freq = scale[Math.min(scale.length - 1, Math.max(0, step - 1))];
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(freq, now);
+                            gain.gain.setValueAtTime(0.0001, now);
+                            gain.gain.linearRampToValueAtTime(0.06, now + 0.02);
+                            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+                            osc.connect(gain);
+                            gain.connect(masterGain);
+                            osc.start(now);
+                            osc.stop(now + 0.48);
+                        } catch (e) {}
+                    }
+                };
+            })();
+
+            /* --------------------------------------------------
+             * 2. Toast Helper
+             * -------------------------------------------------- */
+            const wishToast = document.getElementById('wish-toast');
+            let toastTimer = null;
+
+            function showToast(msg) {
+                wishToast.textContent = msg;
+                wishToast.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => wishToast.classList.remove('show'), 2800);
+            }
+
+            /* --------------------------------------------------
+             * 3. 2D Stardust Cursor Trail
+             * -------------------------------------------------- */
+            const sdCanvas = document.getElementById('stardust-canvas');
+            const sdCtx = sdCanvas.getContext('2d');
+            const sdParticles = [];
+
+            function resizeStardust() {
+                sdCanvas.width = window.innerWidth;
+                sdCanvas.height = window.innerHeight;
+            }
+            resizeStardust();
+            window.addEventListener('resize', resizeStardust);
+
+            function spawnStardust(x, y) {
+                for (let i = 0; i < 2; i++) {
+                    sdParticles.push({
+                        x,
+                        y,
+                        vx: (Math.random() - 0.5) * 1.4,
+                        vy: (Math.random() - 0.5) * 1.4 - 0.4,
+                        life: 1,
+                        size: 1.5 + Math.random() * 2.4,
+                        hue: 310 + Math.random() * 60
+                    });
+                }
+            }
+
+            window.addEventListener('mousemove', (e) => spawnStardust(e.clientX, e.clientY));
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches && e.touches[0]) spawnStardust(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            function updateStardust(dt) {
+                sdCtx.clearRect(0, 0, sdCanvas.width, sdCanvas.height);
+                const step = dt * 60;
+                for (let i = sdParticles.length - 1; i >= 0; i--) {
+                    const p = sdParticles[i];
+                    p.x += p.vx * step;
+                    p.y += p.vy * step;
+                    p.life -= 0.03 * step;
+                    if (p.life <= 0) {
+                        sdParticles.splice(i, 1);
+                        continue;
+                    }
+                    sdCtx.beginPath();
+                    sdCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                    sdCtx.fillStyle = `hsla(${p.hue}, 95%, 78%, ${p.life * 0.78})`;
+                    sdCtx.fill();
+                }
+            }
+
+            /* --------------------------------------------------
+             * 4. Three.js 3D Scene
+             * -------------------------------------------------- */
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x02000a, 0.011);
+
+            const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 600);
+            camera.position.set(0, 4.5, 22);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setClearColor(0x02000a, 1);
+            container.appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0x3a1f5d, 1.3));
+            const heartLight = new THREE.PointLight(0xff4da6, 4.2, 42);
+            scene.add(heartLight);
+
+            const keyLight = new THREE.PointLight(0x38bdf8, 2.2, 90);
+            keyLight.position.set(16, 12, 18);
+            scene.add(keyLight);
+
+            const rimLight = new THREE.PointLight(0xfbbf24, 1.6, 80);
+            rimLight.position.set(-18, -8, -14);
+            scene.add(rimLight);
+
+            const cosmosGroup = new THREE.Group();
+            scene.add(cosmosGroup);
+
+            function createGlowTexture(c1, c2, c3) {
+                const c = document.createElement('canvas');
+                c.width = 128;
+                c.height = 128;
+                const g = c.getContext('2d');
+                const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+                grad.addColorStop(0, c1);
+                grad.addColorStop(0.4, c2);
+                grad.addColorStop(1, c3);
+                g.fillStyle = grad;
+                g.fillRect(0, 0, 128, 128);
+                return new THREE.CanvasTexture(c);
+            }
+
+            const THEMES = {
+                neon: {
+                    inner: 0xff4da6,
+                    mid: 0x8b5cf6,
+                    outer: 0x38bdf8,
+                    heart: 0xff2e88,
+                    aurora: 'radial-gradient(ellipse at 30% 50%, rgba(168,85,247,0.72), transparent 60%), radial-gradient(ellipse at 70% 40%, rgba(244,114,182,0.65), transparent 60%), radial-gradient(ellipse at 50% 60%, rgba(56,189,248,0.52), transparent 65%)'
+                },
+                sunset: {
+                    inner: 0xfde047,
+                    mid: 0xf97316,
+                    outer: 0xe11d48,
+                    heart: 0xff5a5f,
+                    aurora: 'radial-gradient(ellipse at 30% 50%, rgba(251,191,36,0.68), transparent 60%), radial-gradient(ellipse at 70% 40%, rgba(249,115,22,0.62), transparent 60%), radial-gradient(ellipse at 50% 60%, rgba(225,29,72,0.55), transparent 65%)'
+                },
+                aurora: {
+                    inner: 0x5eead4,
+                    mid: 0x38bdf8,
+                    outer: 0xc084fc,
+                    heart: 0xf472b6,
+                    aurora: 'radial-gradient(ellipse at 30% 50%, rgba(45,212,191,0.68), transparent 60%), radial-gradient(ellipse at 70% 40%, rgba(56,189,248,0.62), transparent 60%), radial-gradient(ellipse at 50% 60%, rgba(192,132,252,0.55), transparent 65%)'
+                }
+            };
+            let currentTheme = 'neon';
+
+            /* 4.1 Glowing Beveled 3D Bezier Heart */
+            const heartShape = new THREE.Shape();
+            heartShape.moveTo(0, 0.65);
+            heartShape.bezierCurveTo(0, 0.65, -0.1, 1.3, -0.95, 1.3);
+            heartShape.bezierCurveTo(-1.9, 1.3, -1.9, 0.15, -1.9, 0.15);
+            heartShape.bezierCurveTo(-1.9, -0.6, -1.15, -1.25, 0, -1.95);
+            heartShape.bezierCurveTo(1.15, -1.25, 1.9, -0.6, 1.9, 0.15);
+            heartShape.bezierCurveTo(1.9, 0.15, 1.9, 1.3, 0.95, 1.3);
+            heartShape.bezierCurveTo(0.1, 1.3, 0, 0.65, 0, 0.65);
+
+            const heartGeo = new THREE.ExtrudeGeometry(heartShape, {
+                depth: 0.72,
+                bevelEnabled: true,
+                bevelSegments: 5,
+                steps: 2,
+                bevelSize: 0.24,
+                bevelThickness: 0.28
+            });
+            heartGeo.center();
+
+            const heartMat = new THREE.MeshStandardMaterial({
+                color: 0xff2e88,
+                emissive: 0xd90468,
+                emissiveIntensity: 1.15,
+                metalness: 0.35,
+                roughness: 0.2
+            });
+            const heartMesh = new THREE.Mesh(heartGeo, heartMat);
+            cosmosGroup.add(heartMesh);
+
+            const heartWire = new THREE.Mesh(
+                heartGeo,
+                new THREE.MeshBasicMaterial({ color: 0xffb3d9, wireframe: true, transparent: true, opacity: 0.18 })
+            );
+            heartWire.scale.setScalar(1.12);
+            heartMesh.add(heartWire);
+
+            const heartGlowSprite = new THREE.Sprite(
+                new THREE.SpriteMaterial({
+                    map: createGlowTexture('rgba(255,140,200,0.85)', 'rgba(255,46,136,0.32)', 'rgba(0,0,0,0)'),
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                    transparent: true,
+                    opacity: 0.95
+                })
+            );
+            heartGlowSprite.scale.set(9.5, 9.5, 1);
+            cosmosGroup.add(heartGlowSprite);
+
+            // Generous invisible hit sphere around the heart for effortless mobile tapping
+            const heartHitSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(3.2, 16, 16),
+                new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+            );
+            cosmosGroup.add(heartHitSphere);
+
+            /* 4.2 9,500-Particle 5-Arm Logarithmic Spiral Galaxy */
+            const galaxyCount = 9500;
+            const galaxyGeo = new THREE.BufferGeometry();
+            const gPos = new Float32Array(galaxyCount * 3);
+            const gOrigPos = new Float32Array(galaxyCount * 3);
+            const gMorphPos = new Float32Array(galaxyCount * 3);
+            const gMorphCol = new Float32Array(galaxyCount * 3);
+            const gCol = new Float32Array(galaxyCount * 3);
+            const gTargetCol = new Float32Array(galaxyCount * 3);
+            const gRadius = new Float32Array(galaxyCount);
+
+            function computeGalaxyColors(themeKey) {
+                const pal = THEMES[themeKey];
+                const cIn = new THREE.Color(pal.inner);
+                const cMid = new THREE.Color(pal.mid);
+                const cOut = new THREE.Color(pal.outer);
+                const tmp = new THREE.Color();
+                for (let i = 0; i < galaxyCount; i++) {
+                    const t = Math.min(1, gRadius[i] / 24);
+                    if (t < 0.5) tmp.copy(cIn).lerp(cMid, t * 2);
+                    else tmp.copy(cMid).lerp(cOut, (t - 0.5) * 2);
+                    const i3 = i * 3;
+                    gTargetCol[i3] = tmp.r;
+                    gTargetCol[i3 + 1] = tmp.g;
+                    gTargetCol[i3 + 2] = tmp.b;
+                }
+            }
+
+            const arms = 5;
+            for (let i = 0; i < galaxyCount; i++) {
+                const i3 = i * 3;
+                const r = 3.2 + Math.pow(Math.random(), 1.35) * 21.5;
+                gRadius[i] = r;
+                const armAngle = ((i % arms) / arms) * Math.PI * 2;
+                const spinAngle = r * 0.48;
+                const spread = (Math.random() - 0.5) * (0.45 + r * 0.05);
+                const angle = armAngle + spinAngle + spread;
+                const y = (Math.random() - 0.5) * (0.5 + (r / 24) * 2.2);
+
+                gPos[i3] = Math.cos(angle) * r;
+                gPos[i3 + 1] = y;
+                gPos[i3 + 2] = Math.sin(angle) * r;
+            }
+            gOrigPos.set(gPos);
+            computeGalaxyColors('neon');
+            gCol.set(gTargetCol);
+
+            // Build offscreen canvas portrait for the 10-click Easter Egg ("В моём сердце только / cat+heart Ты / Люблю тебя")
+            (function buildCatPortraitTargets() {
+                const W = 420;
+                const H = 400;
+                const off = document.createElement('canvas');
+                off.width = W;
+                off.height = H;
+                const c = off.getContext('2d');
+                c.clearRect(0, 0, W, H);
+
+                // Top text: "В моём сердце только"
+                c.textAlign = 'center';
+                c.textBaseline = 'middle';
+                c.fillStyle = '#ffffff';
+                c.font = 'italic bold 36px "Segoe UI", Arial, sans-serif';
+                c.fillText('В моём сердце', W / 2, 46);
+                c.font = 'italic bold 38px "Segoe UI", Arial, sans-serif';
+                c.fillText('только', W / 2, 92);
+
+                // Cute cat body outline (white glow on dark cosmic bg)
+                const cx = W / 2;
+                const cy = 212;
+                c.strokeStyle = '#ffffff';
+                c.lineWidth = 7;
+                c.lineCap = 'round';
+                c.lineJoin = 'round';
+
+                // Left & right ears + top head
+                c.beginPath();
+                c.moveTo(cx - 56, cy - 36);
+                c.lineTo(cx - 48, cy - 78);
+                c.lineTo(cx - 22, cy - 52);
+                c.quadraticCurveTo(cx, cy - 58, cx + 22, cy - 52);
+                c.lineTo(cx + 48, cy - 78);
+                c.lineTo(cx + 56, cy - 36);
+                c.stroke();
+
+                // Gray stripes on forehead
+                c.strokeStyle = '#cbd5e1';
+                c.lineWidth = 8;
+                [-14, 0, 14].forEach((ox) => {
+                    c.beginPath();
+                    c.moveTo(cx + ox, cy - 54);
+                    c.lineTo(cx + ox, cy - 36);
+                    c.stroke();
+                });
+
+                // Side cheeks / body contour
+                c.strokeStyle = '#ffffff';
+                c.lineWidth = 7;
+                c.beginPath();
+                c.moveTo(cx - 56, cy - 36);
+                c.quadraticCurveTo(cx - 64, cy, cx - 50, cy + 28);
+                c.moveTo(cx + 56, cy - 36);
+                c.quadraticCurveTo(cx + 64, cy, cx + 50, cy + 28);
+                c.stroke();
+
+                // Whiskers
+                c.lineWidth = 5.5;
+                [
+                    [cx - 56, cy - 16, cx - 86, cy - 22],
+                    [cx - 58, cy - 2, cx - 88, cy + 2],
+                    [cx + 56, cy - 16, cx + 86, cy - 22],
+                    [cx + 58, cy - 2, cx + 88, cy + 2]
+                ].forEach(([x1, y1, x2, y2]) => {
+                    c.beginPath();
+                    c.moveTo(x1, y1);
+                    c.lineTo(x2, y2);
+                    c.stroke();
+                });
+
+                // Eyes
+                c.fillStyle = '#ffffff';
+                c.beginPath();
+                c.arc(cx - 26, cy - 14, 5.5, 0, Math.PI * 2);
+                c.arc(cx + 26, cy - 14, 5.5, 0, Math.PI * 2);
+                c.fill();
+
+                // Cute "w" mouth
+                c.strokeStyle = '#ffffff';
+                c.lineWidth = 5;
+                c.beginPath();
+                c.moveTo(cx - 12, cy - 8);
+                c.quadraticCurveTo(cx - 6, cy + 2, cx, cy - 6);
+                c.quadraticCurveTo(cx + 6, cy + 2, cx + 12, cy - 8);
+                c.stroke();
+
+                // Soft pink blush cheeks
+                c.fillStyle = '#ff99cc';
+                c.beginPath();
+                c.ellipse(cx - 38, cy - 1, 9, 5, 0, 0, Math.PI * 2);
+                c.ellipse(cx + 38, cy - 1, 9, 5, 0, 0, Math.PI * 2);
+                c.fill();
+
+                // Legs at bottom
+                c.strokeStyle = '#ffffff';
+                c.lineWidth = 7;
+                c.beginPath();
+                c.moveTo(cx - 38, cy + 50);
+                c.lineTo(cx - 38, cy + 88);
+                c.quadraticCurveTo(cx - 38, cy + 98, cx - 26, cy + 98);
+                c.lineTo(cx - 18, cy + 78);
+                c.moveTo(cx + 38, cy + 50);
+                c.lineTo(cx + 38, cy + 88);
+                c.quadraticCurveTo(cx + 38, cy + 98, cx + 26, cy + 98);
+                c.lineTo(cx + 18, cy + 78);
+                c.stroke();
+
+                // Pink heart held by the cat
+                c.fillStyle = '#ff5ea8';
+                c.beginPath();
+                c.moveTo(cx, cy + 76);
+                c.bezierCurveTo(cx - 58, cy + 44, cx - 54, cy + 2, cx - 24, cy + 2);
+                c.bezierCurveTo(cx - 8, cy + 2, cx, cy + 16, cx, cy + 16);
+                c.bezierCurveTo(cx, cy + 16, cx + 8, cy + 2, cx + 24, cy + 2);
+                c.bezierCurveTo(cx + 54, cy + 2, cx + 58, cy + 44, cx, cy + 76);
+                c.closePath();
+                c.fill();
+
+                // Paws holding the heart
+                c.fillStyle = '#060212';
+                c.strokeStyle = '#ffffff';
+                c.lineWidth = 6;
+                c.beginPath();
+                c.arc(cx - 42, cy + 32, 9, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+                c.beginPath();
+                c.arc(cx + 42, cy + 32, 9, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                // "Ты" inside the pink heart (dark crisp silhouette carved in bright white particles)
+                c.fillStyle = '#fff5fa';
+                c.font = 'italic bold 30px "Segoe UI", Arial, sans-serif';
+                c.fillText('Ты', cx, cy + 34);
+
+                // Bottom text: "Люблю тебя"
+                c.fillStyle = '#ffe4f2';
+                c.font = 'italic bold 42px "Segoe UI", Arial, sans-serif';
+                c.fillText('Люблю тебя', W / 2, 354);
+
+                // Sample pixels into 3D particle coordinates
+                const imgData = c.getImageData(0, 0, W, H).data;
+                const samples = [];
+                for (let y = 0; y < H; y += 2) {
+                    for (let x = 0; x < W; x += 2) {
+                        const idx = (y * W + x) * 4;
+                        const a = imgData[idx + 3];
+                        if (a > 120) {
+                            const r = imgData[idx] / 255;
+                            const g = imgData[idx + 1] / 255;
+                            const b = imgData[idx + 2] / 255;
+                            samples.push({
+                                x: ((x - W / 2) / W) * 14.5,
+                                y: -((y - H / 2) / H) * 13.8,
+                                z: (Math.random() - 0.5) * 0.45,
+                                r, g, b
+                            });
+                        }
+                    }
+                }
+
+                // Fill gMorphPos & gMorphCol for all 9,500 particles
+                for (let i = 0; i < galaxyCount; i++) {
+                    const i3 = i * 3;
+                    if (samples.length > 0) {
+                        const s = samples[i % samples.length];
+                        gMorphPos[i3] = s.x + (Math.random() - 0.5) * 0.08;
+                        gMorphPos[i3 + 1] = s.y + (Math.random() - 0.5) * 0.08;
+                        gMorphPos[i3 + 2] = s.z;
+                        gMorphCol[i3] = s.r;
+                        gMorphCol[i3 + 1] = s.g;
+                        gMorphCol[i3 + 2] = s.b;
+                    }
+                }
+            })();
+
+            galaxyGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+            galaxyGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+
+            const galaxyPoints = new THREE.Points(
+                galaxyGeo,
+                new THREE.PointsMaterial({
+                    size: 0.12,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.9,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                })
+            );
+            galaxyPoints.rotation.x = 0.22;
+            galaxyPoints.rotation.z = 0.1;
+            cosmosGroup.add(galaxyPoints);
+
+            /* 4.3 4 Tilted Orbital Energy Rings */
+            const orbitalRings = [];
+            [
+                { r: 4.1, color: 0xff4da6, rx: Math.PI / 2.2, rz: 0.2 },
+                { r: 5.5, color: 0x38bdf8, rx: Math.PI / 1.8, rz: -0.35 },
+                { r: 7.0, color: 0xa855f7, rx: Math.PI / 2.6, rz: 0.5 },
+                { r: 8.8, color: 0xfde047, rx: Math.PI / 1.65, rz: 0.15 }
+            ].forEach((s) => {
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(s.r, 0.045, 16, 128),
+                    new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.52 })
+                );
+                ring.rotation.x = s.rx;
+                ring.rotation.z = s.rz;
+                cosmosGroup.add(ring);
+                orbitalRings.push(ring);
+            });
+
+            /* 4.4 36 Orbiting Crystalline Satellites */
+            const crystals = [];
+            const crystalGeo = new THREE.OctahedronGeometry(0.28, 0);
+            for (let i = 0; i < 36; i++) {
+                const mat = new THREE.MeshStandardMaterial({
+                    color: i % 3 === 0 ? 0x38bdf8 : (i % 3 === 1 ? 0xff4da6 : 0xfde047),
+                    emissive: 0x220033,
+                    metalness: 0.85,
+                    roughness: 0.15
+                });
+                const mesh = new THREE.Mesh(crystalGeo, mat);
+                const r = 5.5 + Math.random() * 11.5;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (0.1 + Math.random() * 0.22) * (Math.random() > 0.5 ? 1 : -1);
+                const yOff = (Math.random() - 0.5) * 6;
+                const sc = 0.55 + Math.random() * 1.1;
+                mesh.scale.set(sc, sc * 1.5, sc);
+                cosmosGroup.add(mesh);
+                crystals.push({ mesh, r, angle, speed, yOff });
+            }
+
+            /* 4.5 4,500 Twinkling Stars */
+            const starCount = 4500;
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount * 3; i += 3) {
+                starPos[i] = (Math.random() - 0.5) * 260;
+                starPos[i + 1] = (Math.random() - 0.5) * 260;
+                starPos[i + 2] = (Math.random() - 0.5) * 260;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            const starField = new THREE.Points(
+                starGeo,
+                new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.8 })
+            );
+            scene.add(starField);
+
+            /* 4.6 Volumetric Nebula Clouds */
+            const nebulaTexA = createGlowTexture('rgba(168,85,247,0.22)', 'rgba(244,114,182,0.08)', 'rgba(0,0,0,0)');
+            const nebulaTexB = createGlowTexture('rgba(56,189,248,0.2)', 'rgba(139,92,246,0.07)', 'rgba(0,0,0,0)');
+            for (let i = 0; i < 8; i++) {
+                const sp = new THREE.Sprite(
+                    new THREE.SpriteMaterial({
+                        map: i % 2 === 0 ? nebulaTexA : nebulaTexB,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false,
+                        transparent: true
+                    })
+                );
+                sp.position.set((Math.random() - 0.5) * 55, (Math.random() - 0.5) * 18, -18 - Math.random() * 25);
+                const s = 26 + Math.random() * 24;
+                sp.scale.set(s, s, 1);
+                scene.add(sp);
+            }
+
+            /* 4.7 Saturn-like Ringed Cosmic Planet */
+            const planetGroup = new THREE.Group();
+            const planetBody = new THREE.Mesh(
+                new THREE.SphereGeometry(2.2, 32, 32),
+                new THREE.MeshStandardMaterial({
+                    color: 0xc084fc,
+                    emissive: 0x3b0764,
+                    roughness: 0.55,
+                    metalness: 0.25
+                })
+            );
+            planetGroup.add(planetBody);
+            const planetRing = new THREE.Mesh(
+                new THREE.RingGeometry(2.9, 4.7, 64),
+                new THREE.MeshBasicMaterial({
+                    color: 0xf9a8d4,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.45
+                })
+            );
+            planetRing.rotation.x = Math.PI / 2.25;
+            planetGroup.add(planetRing);
+            planetGroup.position.set(-18, 9, -24);
+            scene.add(planetGroup);
+
+            /* 4.8 Rising Love Fireflies */
+            const fireflyCount = 85;
+            const ffGeo = new THREE.BufferGeometry();
+            const ffPos = new Float32Array(fireflyCount * 3);
+            const ffSpeed = new Float32Array(fireflyCount);
+            for (let i = 0; i < fireflyCount; i++) {
+                ffPos[i * 3] = (Math.random() - 0.5) * 32;
+                ffPos[i * 3 + 1] = (Math.random() - 0.5) * 20;
+                ffPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
+                ffSpeed[i] = 0.4 + Math.random() * 0.9;
+            }
+            ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+            const fireflies = new THREE.Points(
+                ffGeo,
+                new THREE.PointsMaterial({
+                    color: 0xfde68a,
+                    size: 0.28,
+                    transparent: true,
+                    opacity: 0.78,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                })
+            );
+            scene.add(fireflies);
+
+            /* 4.9 6 Interactive 3D Memory Stars */
+            const MEMORIES = [
+                { title: 'Первая искра', quote: 'Тот самый момент, когда всё вокруг затихло, и осталась только ты.' },
+                { title: 'Смех до слёз', quote: 'Самая красивая музыка во Вселенной — это твой искренний смех.' },
+                { title: 'Твоя улыбка', quote: 'Она светит ярче любой сверхновой и греет даже в самую холодную ночь.' },
+                { title: 'Наш вайб', quote: 'Даже просто молчать рядом с тобой — уже счастье.' },
+                { title: 'Самый тёплый момент', quote: 'Каждое мгновение с тобой хочется сохранить на века.' },
+                { title: 'Бесконечность', quote: 'Если бы мне дали миллион жизней, я бы искал тебя в каждой из них.' }
+            ];
+            const memoryMeshes = [];
+            const memGlowTex = createGlowTexture('rgba(255,248,210,1)', 'rgba(244,114,182,0.55)', 'rgba(0,0,0,0)');
+
+            MEMORIES.forEach((m, i) => {
+                const mesh = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.46, 0),
+                    new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+                );
+                const halo = new THREE.Sprite(
+                    new THREE.SpriteMaterial({
+                        map: memGlowTex,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false,
+                        transparent: true,
+                        opacity: 0.85
+                    })
+                );
+                halo.scale.set(2.4, 2.4, 1);
+                mesh.add(halo);
+                mesh.userData = { memoryIndex: i, baseAngle: (i / MEMORIES.length) * Math.PI * 2, radius: 10.5, y: (i % 2 === 0 ? 2.6 : -2.2) };
+                cosmosGroup.add(mesh);
+                memoryMeshes.push(mesh);
+            });
+
+            /* 4.10 Shockwaves, Sparks, Shooting Stars & Sky-Lanterns */
+            const shockwaves = [];
+            function triggerShockwave(colorHex) {
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(2.0, 0.08, 12, 64),
+                    new THREE.MeshBasicMaterial({ color: colorHex || 0xff4da6, transparent: true, opacity: 0.9 })
+                );
+                ring.rotation.x = Math.PI / 2;
+                cosmosGroup.add(ring);
+                shockwaves.push({ mesh: ring, life: 0, maxLife: 1.4 });
+            }
+
+            const sparks = [];
+            function burstSparks(count) {
+                for (let i = 0; i < count; i++) {
+                    const m = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.14, 0),
+                        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : 0xff4da6, transparent: true, opacity: 1 })
+                    );
+                    const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+                    cosmosGroup.add(m);
+                    sparks.push({ mesh: m, vel: dir.multiplyScalar(6 + Math.random() * 10), life: 0, maxLife: 1.5 + Math.random() * 0.8 });
+                }
+            }
+
+            function createShootingStar() {
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+                const line = new THREE.Line(
+                    geo,
+                    new THREE.LineBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0 })
+                );
+                scene.add(line);
+                return { line, active: false, life: 0, maxLife: 1.1, pos: new THREE.Vector3(), vel: new THREE.Vector3() };
+            }
+
+            const shootingStars = Array.from({ length: 14 }, createShootingStar);
+            let showerTimer = 0;
+
+            function spawnMeteor(s, isSuper) {
+                s.active = true;
+                s.life = 0;
+                s.maxLife = isSuper ? 1.5 : 0.85 + Math.random() * 0.65;
+                s.pos.set(-28 + Math.random() * 52, 18 + Math.random() * 16, -10 - Math.random() * 28);
+                s.vel.set(28 + Math.random() * 16, -(16 + Math.random() * 10), 6);
+                s.line.material.color.setHex(isSuper ? 0xfde047 : 0xfef3c7);
+            }
+
+            const skyLanterns = [];
+            const lanternLabelsLayer = document.getElementById('lantern-labels-layer');
+            const lanternGeo = new THREE.SphereGeometry(0.32, 16, 16);
+
+            function launchSkyLantern(text) {
+                const labelText = (text || '').trim() || 'Навсегда вместе ✦';
+                const mesh = new THREE.Mesh(
+                    lanternGeo,
+                    new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.95 })
+                );
+                mesh.position.set((Math.random() - 0.5) * 1.4, 0.2, (Math.random() - 0.5) * 1.4);
+                const halo = new THREE.Sprite(
+                    new THREE.SpriteMaterial({
+                        map: memGlowTex,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false,
+                        transparent: true,
+                        opacity: 0.9
+                    })
+                );
+                halo.scale.set(2.4, 2.4, 1);
+                mesh.add(halo);
+                cosmosGroup.add(mesh);
+
+                const labelEl = document.createElement('div');
+                labelEl.className = 'lantern-label';
+                labelEl.textContent = labelText;
+                lanternLabelsLayer.appendChild(labelEl);
+
+                skyLanterns.push({ mesh, halo, labelEl, life: 0, maxLife: 15, phase: Math.random() * Math.PI * 2 });
+                triggerShockwave(0xfde68a);
+                showToast('Твоё желание теперь среди звёзд ✦');
+            }
+
+            /* --------------------------------------------------
+             * 5. Interaction, Modals, Countdown & Controls
+             * -------------------------------------------------- */
+            let mouseX = 0, mouseY = 0;
+            let autoTour = false;
+            let warpBoost = 0;
+            let timeScale = 1;
+            let heartbeatWaveTimer = 0;
+            let planetAngle = 0;
+
+            // 10-Click Heart Easter Egg State
+            let heartTapCount = 0;
+            let heartTapResetTimer = null;
+            let isMorphed = false;
+            let morphProgress = 0;
+            const heartCounterPill = document.getElementById('heart-counter-pill');
+            const morphReturnBtn = document.getElementById('morph-return-btn');
+
+            function enterCatMorph() {
+                isMorphed = true;
+                morphReturnBtn.classList.add('show');
+                heartCounterPill.classList.remove('show');
+                warpBoost = 0.9;
+                burstSparks(48);
+                triggerShockwave(0xff5ea8);
+                triggerShockwave(0xfde68a);
+                SpaceAudio.playChime();
+                showToast('В моём сердце только ты ♥');
+            }
+
+            function exitCatMorph() {
+                isMorphed = false;
+                heartTapCount = 0;
+                morphReturnBtn.classList.remove('show');
+                triggerShockwave(THEMES[currentTheme].inner);
+            }
+
+            morphReturnBtn.addEventListener('click', exitCatMorph);
+
+            window.addEventListener('mousemove', (e) => {
+                mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+                mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+            });
+
+            // Raycaster for Memory Stars
+            const raycaster = new THREE.Raycaster();
+            const pointer = new THREE.Vector2();
+            const memoryOverlay = document.getElementById('memory-overlay');
+            const memoryTitle = document.getElementById('memory-title');
+            const memoryQuote = document.getElementById('memory-quote');
+
+            function openMemory(idx) {
+                const m = MEMORIES[idx];
+                if (!m) return;
+                memoryTitle.textContent = m.title;
+                memoryQuote.textContent = m.quote;
+                memoryOverlay.classList.add('active');
+            }
+
+            document.getElementById('close-memory-btn').addEventListener('click', () => memoryOverlay.classList.remove('active'));
+            memoryOverlay.addEventListener('click', (e) => { if (e.target === memoryOverlay) memoryOverlay.classList.remove('active'); });
+
+            renderer.domElement.addEventListener('click', (e) => {
+                pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+                pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                raycaster.setFromCamera(pointer, camera);
+                const hits = raycaster.intersectObjects(memoryMeshes, false);
+                if (hits.length > 0 && !isMorphed) {
+                    openMemory(hits[0].object.userData.memoryIndex);
+                    return;
+                }
+                const heartHits = raycaster.intersectObject(heartHitSphere, false);
+                if (heartHits.length > 0 && !isMorphed) {
+                    heartTapCount++;
+                    SpaceAudio.playTapNote(heartTapCount);
+                    triggerShockwave(0xff5ea8);
+                    burstSparks(8);
+                    heartCounterPill.textContent = `♥ ${heartTapCount}/10`;
+                    heartCounterPill.classList.add('show');
+                    clearTimeout(heartTapResetTimer);
+                    if (heartTapCount >= 10) {
+                        enterCatMorph();
+                    } else {
+                        heartTapResetTimer = setTimeout(() => {
+                            heartCounterPill.classList.remove('show');
+                        }, 3500);
+                    }
+                    return;
+                }
+                if (!isMorphed) {
+                    triggerShockwave(THEMES[currentTheme].inner);
+                }
+            });
+
+            // Double-click Supernova
+            const supernovaBanner = document.getElementById('supernova-banner');
+            let bannerTimer = null;
+            renderer.domElement.addEventListener('dblclick', () => {
+                timeScale = 0.35;
+                warpBoost = 0.8;
+                triggerShockwave(0xfde047);
+                triggerShockwave(0xff4da6);
+                burstSparks(42);
+                SpaceAudio.playChime();
+                supernovaBanner.classList.add('show');
+                clearTimeout(bannerTimer);
+                bannerTimer = setTimeout(() => {
+                    timeScale = 1;
+                    supernovaBanner.classList.remove('show');
+                }, 2600);
+            });
+
+            // Pulse Sync
+            const pulseSyncBtn = document.getElementById('pulse-sync-btn');
+            pulseSyncBtn.addEventListener('click', () => {
+                heartbeatWaveTimer = 3.0;
+                pulseSyncBtn.classList.add('active');
+                setTimeout(() => pulseSyncBtn.classList.remove('active'), 1200);
+                SpaceAudio.playChime();
+                triggerShockwave(0xfde68a);
+                triggerShockwave(0xf472b6);
+                showToast('Пульс синхронизирован с нашей галактикой ♥');
+            });
+
+            // Clean Screen Toggle
+            function toggleCleanScreen() {
+                document.body.classList.toggle('clean-screen');
+            }
+            document.getElementById('clean-screen-btn').addEventListener('click', toggleCleanScreen);
+            document.getElementById('clean-restore-btn').addEventListener('click', toggleCleanScreen);
+
+            // Sky-Lantern Modal
+            const lanternOverlay = document.getElementById('lantern-overlay');
+            const lanternInput = document.getElementById('lantern-wish-input');
+            document.getElementById('open-lantern-btn').addEventListener('click', () => {
+                lanternOverlay.classList.add('active');
+                setTimeout(() => lanternInput.focus(), 100);
+            });
+            function closeLantern() { lanternOverlay.classList.remove('active'); }
+            document.getElementById('lantern-cancel-btn').addEventListener('click', closeLantern);
+            lanternOverlay.addEventListener('click', (e) => { if (e.target === lanternOverlay) closeLantern(); });
+            function submitLantern() {
+                launchSkyLantern(lanternInput.value);
+                lanternInput.value = '';
+                closeLantern();
+            }
+            document.getElementById('lantern-send-btn').addEventListener('click', submitLantern);
+            lanternInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLantern(); });
+
+            // Secret Message Modal + 9 Languages + Typewriter
+            const PHRASES = [
+                { text: 'Я тебя люблю', lang: 'Русский' },
+                { text: 'I love you', lang: 'English' },
+                { text: 'Je t’aime', lang: 'Français' },
+                { text: 'Te amo', lang: 'Español' },
+                { text: 'Ti amo', lang: 'Italiano' },
+                { text: 'Ich liebe dich', lang: 'Deutsch' },
+                { text: '愛してる', lang: '日本語' },
+                { text: '사랑해', lang: '한국어' },
+                { text: 'Мен сені жақсы көремін', lang: 'Қазақша' }
+            ];
+            let phraseIdx = 0;
+            const secretOverlay = document.getElementById('secret-overlay');
+            const secretModalBody = document.getElementById('secret-modal-body');
+            const phraseMain = document.getElementById('phrase-main');
+            const phraseLang = document.getElementById('phrase-lang');
+            const letterBox = document.getElementById('letter-box');
+            const fullLetter = [
+                'Моя родная,',
+                '',
+                'Если бы мне пришлось заново пройти всю Вселенную, сквозь тысячи туманностей и миллионы световых лет, я бы всё равно искал только свет твоих глаз. Потому что в них я однажды нашёл своё спокойствие, своё вдохновение и свой дом.',
+                '',
+                'Ты удивительным образом умеешь превращать простые дни в те самые воспоминания, которые хочется бережно хранить в сердце всю жизнь. Когда ты улыбаешься, вокруг словно становится теплее, и все лишние тревоги просто растворяются, уступая место тихому счастью.',
+                '',
+                'Спасибо тебе за твою нежность, за искренний смех, за то, что ты есть в моей жизни и делаешь её такой красивой. Я ценю каждую секунду, проведённую с тобой — и мечтаю, чтобы впереди у нас было ещё бесконечно много звёздных ночей, общих мечт и тёплых объятий.',
+                '',
+                'Навсегда твой, всем сердцем и этой галактикой. ♥'
+            ].join('\n');
+            let typewriterInterval = null;
+
+            document.getElementById('secret-btn').addEventListener('click', () => {
+                warpBoost = 0.55;
+                secretOverlay.classList.add('active');
+            });
+            document.getElementById('close-secret-btn').addEventListener('click', () => secretOverlay.classList.remove('active'));
+            secretOverlay.addEventListener('click', (e) => { if (e.target === secretOverlay) secretOverlay.classList.remove('active'); });
+
+            document.getElementById('cycle-phrase-btn').addEventListener('click', () => {
+                phraseIdx = (phraseIdx + 1) % PHRASES.length;
+                phraseMain.textContent = PHRASES[phraseIdx].text;
+                phraseLang.textContent = PHRASES[phraseIdx].lang;
+            });
+
+            document.getElementById('sparks-btn').addEventListener('click', () => {
+                burstSparks(32);
+                triggerShockwave(0xff4da6);
+                showToast('Искры любви разлетелись по галактике ✨');
+            });
+
+            document.getElementById('open-letter-btn').addEventListener('click', () => {
+                letterBox.classList.add('visible');
+                letterBox.classList.add('typing');
+                letterBox.textContent = '';
+                clearInterval(typewriterInterval);
+                let i = 0;
+                typewriterInterval = setInterval(() => {
+                    letterBox.textContent += fullLetter.charAt(i);
+                    i++;
+                    if (secretModalBody) {
+                        secretModalBody.scrollTop = secretModalBody.scrollHeight;
+                    }
+                    if (i >= fullLetter.length) {
+                        clearInterval(typewriterInterval);
+                        letterBox.classList.remove('typing');
+                    }
+                }, 26);
+            });
+
+            // Super Comet, Meteor Shower & Auto-Tour
+            function launchWishComet() {
+                const s = shootingStars.find((x) => !x.active) || shootingStars[0];
+                spawnMeteor(s, true);
+                triggerShockwave(0xfde047);
+                warpBoost = 0.45;
+                showToast('Желание отправлено во Вселенную ✦');
+            }
+            document.getElementById('wish-btn').addEventListener('click', launchWishComet);
+
+            const showerBtn = document.getElementById('shower-btn');
+            function startMeteorShower() {
+                showerTimer = 6.0;
+                showerBtn.classList.add('active');
+                showToast('Звездопад начался — загадывай желание ☄️');
+            }
+            showerBtn.addEventListener('click', startMeteorShower);
+
+            const tourBtn = document.getElementById('tour-btn');
+            const tourLabel = document.getElementById('tour-label');
+            tourBtn.addEventListener('click', () => {
+                autoTour = !autoTour;
+                tourBtn.classList.toggle('active', autoTour);
+                tourLabel.textContent = autoTour ? 'Стоп' : 'Полёт';
+            });
+
+            // Theme Dots Switcher
+            const auroraRibbon = document.getElementById('aurora-ribbon');
+            document.querySelectorAll('.theme-dot').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.theme-dot').forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentTheme = btn.dataset.theme;
+                    document.body.dataset.theme = currentTheme;
+                    computeGalaxyColors(currentTheme);
+                    heartMat.color.setHex(THEMES[currentTheme].heart);
+                    auroraRibbon.style.background = THEMES[currentTheme].aurora;
+                });
+            });
+
+            // Countdown to December 23, 2026 00:00:00
+            (function initCountdown() {
+                const targetTime = new Date('2026-12-23T00:00:00').getTime();
+                const card = document.getElementById('countdown-card');
+                const daysEl = document.getElementById('cd-days');
+                const hoursEl = document.getElementById('cd-hours');
+                const minsEl = document.getElementById('cd-mins');
+                const secsEl = document.getElementById('cd-secs');
+
+                function pad(n) { return String(n).padStart(2, '0'); }
+
+                function tick() {
+                    const diff = targetTime - Date.now();
+                    if (diff <= 0) {
+                        card.classList.add('finished');
+                        return;
+                    }
+                    const total = Math.floor(diff / 1000);
+                    daysEl.textContent = pad(Math.floor(total / 86400));
+                    hoursEl.textContent = pad(Math.floor((total % 86400) / 3600));
+                    minsEl.textContent = pad(Math.floor((total % 3600) / 60));
+                    secsEl.textContent = pad(total % 60);
+                }
+                tick();
+                setInterval(tick, 1000);
+            })();
+
+            // Music Controls
+            const embedBtn = document.getElementById('embed-toggle-btn');
+            const spotifyDrawer = document.getElementById('spotify-drawer');
+            let embedLoaded = false;
+            embedBtn.addEventListener('click', () => {
+                const isOpen = spotifyDrawer.classList.toggle('open');
+                embedBtn.classList.toggle('active', isOpen);
+                if (isOpen && !embedLoaded) {
+                    spotifyDrawer.innerHTML = '<iframe src="https://open.spotify.com/embed/track/4NeOWqHmlrGRuBvsLJC9rL?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>';
+                    embedLoaded = true;
+                }
+            });
+
+            const localAudio = document.getElementById('local-audio-player');
+            document.getElementById('local-mp3-input').addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                localAudio.src = URL.createObjectURL(file);
+                localAudio.play().catch(() => {});
+                showToast('Играет: ' + file.name);
+            });
+
+            const ambientBtn = document.getElementById('ambient-toggle-btn');
+            ambientBtn.addEventListener('click', () => {
+                const playing = SpaceAudio.toggle();
+                ambientBtn.classList.toggle('active', playing);
+            });
+
+            // Hotkeys
+            window.addEventListener('keydown', (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+                if (e.code === 'Space') { e.preventDefault(); launchWishComet(); }
+                else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleCleanScreen();
+                else if (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') startMeteorShower();
+                else if (e.key === 'Escape') {
+                    lanternOverlay.classList.remove('active');
+                    secretOverlay.classList.remove('active');
+                    memoryOverlay.classList.remove('active');
+                }
+            });
+
+            // Resize Handler
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            /* --------------------------------------------------
+             * 6. Animation Loop
+             * -------------------------------------------------- */
+            const clock = new THREE.Clock();
+            const projVec = new THREE.Vector3();
+            const warmColorA = new THREE.Color(0xfde68a);
+            const warmColorB = new THREE.Color(0xf472b6);
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const rawDt = Math.min(clock.getDelta(), 0.05);
+                const dt = rawDt * timeScale;
+                const elapsed = clock.getElapsedTime();
+
+                // Frame-rate-independent exponential damping factors (60 / 120 / 144 Hz identical)
+                const dampPos = 1 - Math.exp(-8.5 * rawDt);
+                const dampCol = 1 - Math.exp(-7.5 * rawDt);
+                const dampColSlow = 1 - Math.exp(-2.8 * rawDt);
+                const dampCam = 1 - Math.exp(-3.4 * rawDt);
+                const dampRot = 1 - Math.exp(-4.8 * rawDt);
+
+                warpBoost *= Math.exp(-3.1 * rawDt);
+
+                // Lub-dub double heartbeat pulse (~72 BPM)
+                const beatPhase = (elapsed * 1.2) % 1;
+                const lub = Math.exp(-Math.pow((beatPhase - 0.14) / 0.06, 2));
+                const dub = Math.exp(-Math.pow((beatPhase - 0.30) / 0.05, 2)) * 0.65;
+                const beat = lub + dub;
+
+                // Smooth morph progress (0 = galaxy spiral, 1 = cat portrait)
+                const targetMorph = isMorphed ? 1 : 0;
+                morphProgress += (targetMorph - morphProgress) * (1 - Math.exp(-2.8 * rawDt));
+
+                const hScale = (1 + beat * 0.16 + warpBoost * 0.1) * Math.max(0.001, 1 - morphProgress);
+                heartMesh.scale.setScalar(hScale);
+                heartMesh.visible = morphProgress < 0.96;
+                heartMesh.rotation.y = Math.sin(elapsed * 0.7) * 0.35;
+                heartMat.emissiveIntensity = 0.95 + beat * 1.1;
+                heartLight.intensity = (3.5 + beat * 3.8) * (1 - morphProgress * 0.6);
+                heartGlowSprite.scale.setScalar((9.0 + beat * 2.8) * Math.max(0.001, 1 - morphProgress * 0.7));
+
+                // Gently flatten galaxy rotation while morphed so portrait faces the camera
+                if (morphProgress < 0.02) {
+                    galaxyPoints.rotation.y += (0.045 + warpBoost * 0.45) * dt;
+                    galaxyPoints.rotation.x += (0.22 - galaxyPoints.rotation.x) * dampRot;
+                    galaxyPoints.rotation.z += (0.1 - galaxyPoints.rotation.z) * dampRot;
+                } else {
+                    galaxyPoints.rotation.y += (0 - galaxyPoints.rotation.y) * dampRot;
+                    galaxyPoints.rotation.x += (0 - galaxyPoints.rotation.x) * dampRot;
+                    galaxyPoints.rotation.z += (0 - galaxyPoints.rotation.z) * dampRot;
+                }
+
+                // Morph particle positions between spiral galaxy and cat portrait
+                const posArr = galaxyGeo.attributes.position.array;
+                let posDirty = false;
+                if (morphProgress > 0.002 || isMorphed) {
+                    for (let i = 0; i < galaxyCount * 3; i += 3) {
+                        const tx = gOrigPos[i] + (gMorphPos[i] - gOrigPos[i]) * morphProgress;
+                        const ty = gOrigPos[i + 1] + (gMorphPos[i + 1] - gOrigPos[i + 1]) * morphProgress;
+                        const tz = gOrigPos[i + 2] + (gMorphPos[i + 2] - gOrigPos[i + 2]) * morphProgress;
+                        posArr[i] += (tx - posArr[i]) * dampPos;
+                        posArr[i + 1] += (ty - posArr[i + 1]) * dampPos;
+                        posArr[i + 2] += (tz - posArr[i + 2]) * dampPos;
+                    }
+                    posDirty = true;
+                }
+                if (posDirty) galaxyGeo.attributes.position.needsUpdate = true;
+
+                orbitalRings.forEach((r, idx) => {
+                    r.rotation.z += (idx % 2 === 0 ? 0.18 : -0.14) * dt;
+                    r.scale.setScalar((1 + beat * 0.025) * Math.max(0.001, 1 - morphProgress));
+                    r.visible = morphProgress < 0.92;
+                });
+
+                // Galaxy color transition / heartbeat wave / cat portrait colors
+                const colArr = galaxyGeo.attributes.color.array;
+                if (morphProgress > 0.02) {
+                    for (let i = 0; i < galaxyCount * 3; i += 3) {
+                        const tr = gTargetCol[i] + (gMorphCol[i] - gTargetCol[i]) * morphProgress;
+                        const tg = gTargetCol[i + 1] + (gMorphCol[i + 1] - gTargetCol[i + 1]) * morphProgress;
+                        const tb = gTargetCol[i + 2] + (gMorphCol[i + 2] - gTargetCol[i + 2]) * morphProgress;
+                        colArr[i] += (tr - colArr[i]) * dampCol;
+                        colArr[i + 1] += (tg - colArr[i + 1]) * dampCol;
+                        colArr[i + 2] += (tb - colArr[i + 2]) * dampCol;
+                    }
+                    galaxyGeo.attributes.color.needsUpdate = true;
+                } else if (heartbeatWaveTimer > 0) {
+                    heartbeatWaveTimer = Math.max(0, heartbeatWaveTimer - rawDt);
+                    for (let i = 0; i < galaxyCount; i += 3) {
+                        const i3 = i * 3;
+                        const t = i % 6 === 0 ? warmColorA : warmColorB;
+                        colArr[i3] += (t.r - colArr[i3]) * dampCol;
+                        colArr[i3 + 1] += (t.g - colArr[i3 + 1]) * dampCol;
+                        colArr[i3 + 2] += (t.b - colArr[i3 + 2]) * dampCol;
+                    }
+                    galaxyGeo.attributes.color.needsUpdate = true;
+                } else {
+                    let changed = false;
+                    for (let i = 0; i < galaxyCount * 3; i += 3) {
+                        if (Math.abs(gTargetCol[i] - colArr[i]) > 0.004) {
+                            colArr[i] += (gTargetCol[i] - colArr[i]) * dampColSlow;
+                            colArr[i + 1] += (gTargetCol[i + 1] - colArr[i + 1]) * dampColSlow;
+                            colArr[i + 2] += (gTargetCol[i + 2] - colArr[i + 2]) * dampColSlow;
+                            changed = true;
+                        }
+                    }
+                    if (changed) galaxyGeo.attributes.color.needsUpdate = true;
+                }
+
+                crystals.forEach((c) => {
+                    c.angle += c.speed * dt;
+                    c.mesh.position.set(
+                        Math.cos(c.angle) * c.r,
+                        c.yOff + Math.sin(elapsed + c.r) * 0.5,
+                        Math.sin(c.angle) * c.r
+                    );
+                    c.mesh.rotation.x += 0.8 * dt;
+                    c.mesh.rotation.y += 1.0 * dt;
+                });
+
+                memoryMeshes.forEach((m) => {
+                    const a = m.userData.baseAngle + elapsed * 0.14;
+                    m.position.set(
+                        Math.cos(a) * m.userData.radius,
+                        m.userData.y + Math.sin(elapsed * 1.4 + m.userData.baseAngle) * 0.6,
+                        Math.sin(a) * m.userData.radius
+                    );
+                    m.rotation.y += 1.2 * dt;
+                });
+
+                planetAngle += 0.06 * dt;
+                planetGroup.position.x = Math.cos(planetAngle + 2.4) * 26;
+                planetGroup.position.z = Math.sin(planetAngle + 2.4) * 20 - 14;
+                planetBody.rotation.y += 0.15 * dt;
+
+                const fArr = ffGeo.attributes.position.array;
+                for (let i = 0; i < fireflyCount; i++) {
+                    fArr[i * 3 + 1] += ffSpeed[i] * dt;
+                    if (fArr[i * 3 + 1] > 11) fArr[i * 3 + 1] = -11;
+                }
+                ffGeo.attributes.position.needsUpdate = true;
+
+                starField.rotation.y = elapsed * 0.015;
+
+                for (let i = shockwaves.length - 1; i >= 0; i--) {
+                    const sw = shockwaves[i];
+                    sw.life += rawDt;
+                    const p = sw.life / sw.maxLife;
+                    sw.mesh.scale.setScalar(1 + p * 8.5);
+                    sw.mesh.material.opacity = Math.max(0, 1 - p);
+                    if (p >= 1) {
+                        cosmosGroup.remove(sw.mesh);
+                        sw.mesh.geometry.dispose();
+                        sw.mesh.material.dispose();
+                        shockwaves.splice(i, 1);
+                    }
+                }
+
+                for (let i = sparks.length - 1; i >= 0; i--) {
+                    const sp = sparks[i];
+                    sp.life += rawDt;
+                    sp.mesh.position.addScaledVector(sp.vel, rawDt);
+                    sp.vel.multiplyScalar(Math.exp(-2.45 * rawDt));
+                    sp.mesh.material.opacity = Math.max(0, 1 - sp.life / sp.maxLife);
+                    if (sp.life >= sp.maxLife) {
+                        cosmosGroup.remove(sp.mesh);
+                        sp.mesh.geometry.dispose();
+                        sp.mesh.material.dispose();
+                        sparks.splice(i, 1);
+                    }
+                }
+
+                if (showerTimer > 0) {
+                    showerTimer = Math.max(0, showerTimer - rawDt);
+                    if (showerTimer === 0) showerBtn.classList.remove('active');
+                }
+                shootingStars.forEach((s) => {
+                    if (!s.active) {
+                        if (Math.random() < (showerTimer > 0 ? 0.08 : 0.005)) spawnMeteor(s, false);
+                    } else {
+                        s.life += rawDt;
+                        s.pos.addScaledVector(s.vel, rawDt);
+                        const arr = s.line.geometry.attributes.position.array;
+                        arr[0] = s.pos.x; arr[1] = s.pos.y; arr[2] = s.pos.z;
+                        arr[3] = s.pos.x - s.vel.x * 0.22;
+                        arr[4] = s.pos.y - s.vel.y * 0.22;
+                        arr[5] = s.pos.z - s.vel.z * 0.22;
+                        s.line.geometry.attributes.position.needsUpdate = true;
+                        const p = s.life / s.maxLife;
+                        s.line.material.opacity = Math.sin(p * Math.PI) * 0.92;
+                        if (p >= 1) { s.active = false; s.line.material.opacity = 0; }
+                    }
+                });
+
+                for (let i = skyLanterns.length - 1; i >= 0; i--) {
+                    const l = skyLanterns[i];
+                    l.life += rawDt;
+                    l.mesh.position.y += rawDt * 1.45;
+                    l.mesh.position.x += Math.sin(elapsed + l.phase) * rawDt * 0.45;
+                    const fade = l.life > l.maxLife - 2.5 ? Math.max(0, (l.maxLife - l.life) / 2.5) : 1;
+                    l.mesh.material.opacity = fade;
+                    l.halo.material.opacity = fade * 0.9;
+
+                    l.mesh.getWorldPosition(projVec);
+                    projVec.project(camera);
+                    if (projVec.z < 1) {
+                        const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+                        const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+                        l.labelEl.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -140%)`;
+                        l.labelEl.style.opacity = String(fade);
+                    } else {
+                        l.labelEl.style.opacity = '0';
+                    }
+
+                    if (l.life >= l.maxLife) {
+                        cosmosGroup.remove(l.mesh);
+                        l.mesh.material.dispose();
+                        l.halo.material.dispose();
+                        l.labelEl.remove();
+                        skyLanterns.splice(i, 1);
+                    }
+                }
+
+                let tx, ty, tz;
+                if (isMorphed) {
+                    tx = mouseX * 1.4;
+                    ty = -mouseY * 1.0;
+                    tz = 18.5;
+                } else if (autoTour) {
+                    tx = Math.sin(elapsed * 0.28) * 16;
+                    ty = Math.sin(elapsed * 0.56) * 5 + 3.5;
+                    tz = Math.cos(elapsed * 0.28) * 14 + 14;
+                } else {
+                    tx = mouseX * 7;
+                    ty = -mouseY * 4.5 + 4.2;
+                    tz = 22 - warpBoost * 6;
+                }
+                camera.position.x += (tx - camera.position.x) * dampCam;
+                camera.position.y += (ty - camera.position.y) * dampCam;
+                camera.position.z += (tz - camera.position.z) * dampCam;
+                camera.lookAt(0, 0, 0);
+
+                updateStardust(rawDt);
+                renderer.render(scene, camera);
+            }
+
+            window.onload = animate;
+        })();
+    </script>
+</body>
+</html>
